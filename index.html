@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#eef0fb">
 <title>Power</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
 :root{--bg1:#eef0fb;--bg2:#e6dcf5;--card:#fff;--ink:#1d2333;--mute:#7a8197;--blue:#2f6fe4;--green:#1fa463;--line:#c8cde0}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -15,8 +21,33 @@ header h1{font-size:17px;margin:0;font-weight:600}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#bbb;margin-left:6px;vertical-align:middle}
 .dot.on{background:var(--green)}
 .icon{background:none;border:0;font-size:20px;padding:6px;cursor:pointer;color:var(--ink)}
-main{max-width:440px;margin:0 auto;padding:0 16px 24px}
-.diagram{position:relative;height:620px}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{max-width:1180px;margin:0 auto}
+main{max-width:460px;margin:0 auto;padding:0 16px 24px}
+.fit{position:relative;margin:0 auto}
+.diagram{position:relative;width:408px;height:620px;transform-origin:top left}
+.left .bar,.left .note{max-width:460px;margin-left:auto;margin-right:auto}
+.side{display:none}
+.panel{background:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 4px 14px rgba(40,50,90,.08);margin-bottom:16px}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.tag{font-size:12px;color:var(--blue);background:#eef3ff;border-radius:20px;padding:3px 10px}
+.seg button{border:0;background:#f1f3f9;border-radius:8px;padding:6px 10px;margin-left:4px;cursor:pointer;font-size:12px}
+/* tablets, unfolded foldables, tri-folds, laptops: two columns */
+@media (min-width:760px){
+  main{max-width:1180px}
+  .layout{display:grid;grid-template-columns:minmax(380px,1fr) minmax(340px,1fr);gap:32px;align-items:start}
+  .side{display:block;padding-top:10px}
+  #bHist{display:none}
+}
+/* dual-screen / hinge foldables: one column per screen, nothing under the hinge */
+@media (horizontal-viewport-segments:2){
+  main{max-width:none;padding:0}
+  .layout{grid-template-columns:env(viewport-segment-width 0 0) env(viewport-segment-width 1 0);
+    gap:calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0))}
+  .left,.side{padding:0 16px}
+}
+/* phones in landscape: shorter header */
+@media (max-height:500px) and (orientation:landscape){ header{padding:6px 16px} }
 .card{position:absolute;background:var(--card);border-radius:12px;box-shadow:0 4px 14px rgba(40,50,90,.08);padding:10px 12px;width:118px}
 .card .lbl{font-size:12px;color:var(--mute)}
 .card .val{font-size:24px;font-weight:600;margin-top:2px}
@@ -35,7 +66,7 @@ main{max-width:440px;margin:0 auto;padding:0 16px 24px}
 .batt .pct small{font-size:14px;margin-left:2px}
 .temp{position:absolute;left:calc(50% + 78px);top:225px;font-size:13px;color:var(--ink)}
 .temp div{font-size:10px;color:var(--mute)}
-.state{position:absolute;left:50%;top:328px;transform:translateX(-50%);font-size:12px;color:var(--mute);white-space:nowrap}
+.state{position:absolute;left:50%;top:328px;transform:translateX(-50%);font-size:12px;color:var(--mute);white-space:nowrap;background:var(--bg1);padding:0 6px;z-index:2;border-radius:6px}
 svg.lines{position:absolute;inset:0;width:100%;height:100%;z-index:1}
 svg.lines path{fill:none;stroke:var(--line);stroke-width:2}
 svg.lines path.flow{stroke:var(--blue);stroke-width:3;stroke-dasharray:6 10;animation:dash 0.9s linear infinite;opacity:0}
@@ -73,8 +104,8 @@ textarea{min-height:260px}
   </div>
 </header>
 
-<main>
-  <div class="diagram">
+<main><div class="layout"><div class="left">
+  <div class="fit" id="fit"><div class="diagram">
     <svg class="lines" viewBox="0 0 408 620" preserveAspectRatio="none">
       <path d="M59 90 V138 H204"/><path d="M349 90 V138 H204"/><path d="M204 138 V210"/>
       <path d="M204 318 V392"/><path d="M204 392 H59 V450"/><path d="M204 392 H349 V450"/>
@@ -94,13 +125,24 @@ textarea{min-height:260px}
       <button class="pw" id="pAc" data-k="ac">⏻</button></div>
     <div class="card" id="cUsbOut"><div class="lbl">USB-A / USB-C</div><div class="val"><span id="vUsbOut">--</span><small>W</small></div>
       <button class="pw" id="pUsb" data-k="usb">⏻</button></div>
-  </div>
+  </div></div>
   <div class="bar">
     <button class="btn" id="bConn">连接设备 Connect</button>
     <button class="btn ghost" id="bDemo">演示 Demo</button>
   </div>
   <div class="note" id="note"></div>
-</main>
+  </div>
+  <aside class="side">
+    <div class="panel">
+      <div class="ph"><b id="sideName">Power Station</b><span id="sideMode" class="tag"></span></div>
+    </div>
+    <div class="panel">
+      <div class="ph"><b>历史数据 History</b><span class="seg"><button data-sh="24">24h</button><button data-sh="168">7天</button><button data-sh="720">30天</button></span></div>
+      <div id="sideChart"></div>
+      <div class="note" id="sideNote"></div>
+    </div>
+  </aside>
+</div></main>
 
 <dialog id="dAcct"><div class="hd"><b>账号与设备 Account</b><button class="icon" data-close>✕</button></div><div class="bd">
   <div id="loggedOut">
@@ -190,7 +232,7 @@ function parseFrame(b, c){
 let S = {acIn:0,pvIn:0,soc:0,temp:0,acOut:0,usbOut:0,acState:0,usbState:0};
 function render(){
   const set = (id,v) => $(id).textContent = v ?? "--";
-  set("vAcIn",S.acIn); set("vPvIn",S.pvIn); set("vSoc",S.soc); set("vTemp",S.temp);
+  set("vAcIn",S.acIn); set("vPvIn",S.pvIn); set("vSoc",S.soc==null ? null : Math.round(S.soc)); set("vTemp",S.temp);
   set("vAcOut",S.acOut); set("vUsbOut",S.usbOut);
   const inW = (+S.acIn||0)+(+S.pvIn||0), outW = (+S.acOut||0)+(+S.usbOut||0);
   set("vIn",inW); set("vOut",outW);
@@ -266,7 +308,7 @@ async function toggle(k){
 
 // ---------- demo ----------
 function startDemo(){
-  stopDemo(); stopRemote(); note("演示模式 Demo (模拟数据)");
+  stopDemo(); stopRemote(); note("演示模式 Demo (模拟数据)"); setTimeout(updateSide);
   S = {acIn:0,pvIn:420,soc:78,temp:31.5,acOut:260,usbOut:18,acState:1,usbState:1};
   demoT = setInterval(() => {
     S.pvIn = Math.max(0, Math.round(380 + Math.sin(Date.now()/4000)*120));
@@ -333,7 +375,7 @@ function startRemote(d){
       note(`远程 Remote · ${device.name} · ${device.last_seen ? "更新于 "+ago(device.last_seen) : "无数据"}${stale ? " · 离线 offline" : ""}`);
     } catch(e){ note(e.message) }
   };
-  tick(); remoteT = setInterval(tick, 30000);
+  tick(); remoteT = setInterval(tick, 30000); updateSide();
 }
 function stopRemote(){ clearInterval(remoteT); remoteT = null }
 
@@ -345,7 +387,7 @@ async function startGateway(){
   gwT.push(setInterval(() => { if (dev?.gatt.connected) { queue.push({ts: Date.now(), ...toApi(S)}); queue = queue.slice(-5000); saveQueue() } }, SAMPLE_MS));
   gwT.push(setInterval(flush, FLUSH_MS));
   gwT.push(setInterval(runCommands, CMD_POLL_MS));
-  flush();
+  flush(); updateSide();
 }
 async function flush(){
   if (!me || !cloudDev || !queue.length) return;
@@ -362,16 +404,40 @@ async function runCommands(){
 }
 
 // history chart (plain SVG)
-async function showHistory(hours){
-  $("dHist").open || $("dHist").showModal();
-  if (!me || !cloudDev) { $("histNote").textContent = "请先登录并选择设备 (👤)"; $("chart").innerHTML = ""; return }
-  $("histNote").textContent = "加载中…";
+function showHistory(hours){ $("dHist").open || $("dHist").showModal(); drawHistory(hours, $("chart"), $("histNote")) }
+async function drawHistory(hours, chartEl, noteEl){
+  if (demoT && !cloudDev) { chartEl.innerHTML = chartSvg(demoPoints(hours), hours); noteEl.textContent = "演示数据 Demo data"; return }
+  if (!me || !cloudDev) { noteEl.textContent = "请先登录并选择设备 (👤)"; chartEl.innerHTML = ""; return }
+  noteEl.textContent = "加载中…";
   try {
     const {points} = await API("GET",`/api/devices/${cloudDev.id}/history?hours=${hours}`);
-    $("chart").innerHTML = chartSvg(points, hours);
-    $("histNote").textContent = points.length ? `${cloudDev.name} · ${points.length} 个数据点` : "这段时间没有数据";
-  } catch(e){ $("histNote").textContent = e.message }
+    chartEl.innerHTML = chartSvg(points, hours);
+    noteEl.textContent = points.length ? `${cloudDev.name} · ${points.length} 个数据点` : "这段时间没有数据";
+  } catch(e){ noteEl.textContent = e.message }
 }
+function demoPoints(hours){ // synthetic solar day for demo mode
+  const n = 200, t1 = Date.now(), step = hours*3600000/n;
+  return Array.from({length:n}, (_, i) => { const t = t1-(n-1-i)*step, h = new Date(t).getHours()+new Date(t).getMinutes()/60;
+    return {t, pv_in: h>6&&h<18 ? Math.round(600*Math.sin((h-6)/12*Math.PI)) : 0, ac_out: 200+Math.round(Math.random()*60), usb_out: 15,
+      soc: Math.round(45+35*Math.sin((h-10)/24*2*Math.PI))} });
+}
+// wide screens (tablet, foldable open, laptop): history lives in the side panel
+let sideHours = 24;
+const wide = () => matchMedia("(min-width:760px)").matches;
+function updateSide(){
+  if (!wide()) return;
+  drawHistory(sideHours, $("sideChart"), $("sideNote"));
+  $("sideName").textContent = cloudDev?.name || title;
+  $("sideMode").textContent = dev?.gatt?.connected ? "蓝牙已连接 Bluetooth" : remoteT ? "远程 Remote" : demoT ? "演示 Demo" : "未连接 Not connected";
+}
+setInterval(updateSide, 300000);
+// scale the fixed 408×620 diagram to fit any screen: phones, flips, folds, tablets, laptops
+function fit(){
+  const f = $("fit"), w = f.parentElement.clientWidth, h = innerHeight - (wide() ? 150 : 175);
+  const s = Math.max(0.6, Math.min(w/408, Math.max(h, 420)/620, 1.5));
+  f.style.width = 408*s + "px"; f.style.height = 620*s + "px"; f.firstElementChild.style.transform = `scale(${s})`;
+}
+addEventListener("resize", () => { fit(); updateSide() });
 function chartSvg(p, hours){
   if (!p.length) return "";
   const W=520,H=220,L=36,R=36,T=10,B=24, t1=Date.now(), t0=t1-hours*3600000;
@@ -419,7 +485,8 @@ $("bMb").onclick = () => {
   const [a,f,r,n] = $("iMb").value.trim().split(/\s+/).map(Number);
   const b = [a,f,r>>8,r&255,n>>8,n&255]; $("iHex").value = b2hex([...b, ...crc16(b)]);
 };
-applyTitle(); render(); refreshMe();
+document.querySelectorAll("[data-sh]").forEach(b => b.onclick = () => { sideHours = +b.dataset.sh; updateSide() });
+applyTitle(); render(); fit(); refreshMe().then(updateSide);
 
 // self-check: open with #test, results in console
 if (location.hash === "#test") {

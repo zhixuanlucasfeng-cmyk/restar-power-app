@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin</title>
+<style>
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",Roboto,sans-serif;background:#f4f5fa;color:#1d2333}
+main{max-width:1100px;margin:0 auto;padding:20px}
+h1{font-size:20px}
+.stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.stat{background:#fff;border-radius:12px;padding:12px 16px;min-width:130px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.stat b{display:block;font-size:24px}.stat span{font-size:12px;color:#7a8197}
+input{padding:8px;border:1px solid #ddd;border-radius:8px;width:260px;margin-bottom:10px}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;font-size:13px}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid #f0f0f0;white-space:nowrap}
+th{background:#fafbff;color:#7a8197;font-weight:500}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.on{color:#1fa463}.off{color:#b0b5c3}
+#err{color:#d63b1f}
+a{color:#2f6fe4}
+</style>
+</head>
+<body>
+<main>
+  <h1>设备总览 Fleet overview</h1>
+  <div id="err"></div>
+  <div class="stats" id="stats"></div>
+  <input id="q" placeholder="搜索 用户/设备 Search owner or device">
+  <table><thead><tr><th>状态</th><th>设备 Device</th><th>用户 Owner</th><th class="num">电量</th><th class="num">输入 W</th><th class="num">输出 W</th><th class="num">温度 ℃</th><th>最后在线 Last seen</th><th>绑定时间</th></tr></thead>
+  <tbody id="rows"></tbody></table>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dt = t => t ? new Date(t).toLocaleString() : "--";
+let all = [];
+async function get(p){ const r = await fetch(p); const d = await r.json(); if (!r.ok) throw new Error(d.error); return d }
+async function load(){
+  try {
+    const [s, {devices}] = await Promise.all([get("/api/admin/stats"), get("/api/admin/devices")]);
+    $("stats").innerHTML = [["users","用户"],["devices","设备"],["online_24h","24h 在线"],["samples_24h","24h 数据点"]]
+      .map(([k,l]) => `<div class="stat"><b>${s[k]}</b><span>${l}</span></div>`).join("");
+    all = devices; draw(); $("err").textContent = "";
+  } catch(e){ $("err").innerHTML = esc(e.message) + ' — <a href="/">先用管理员账号登录 Log in with an admin account</a>' }
+}
+function draw(){
+  const f = $("q").value.trim().toLowerCase();
+  $("rows").innerHTML = all.filter(d => !f || (d.name+d.owner).toLowerCase().includes(f)).map(d => {
+    const l = d.last_json ? JSON.parse(d.last_json) : {}, online = d.last_seen && Date.now()-d.last_seen < 15*60000;
+    return `<tr><td class="${online?"on":"off"}">● ${online?"在线":"离线"}</td><td>${esc(d.name)}</td><td>${esc(d.owner)}</td>
+      <td class="num">${l.soc ?? "--"}%</td><td class="num">${(l.ac_in||0)+(l.pv_in||0)}</td><td class="num">${(l.ac_out||0)+(l.usb_out||0)}</td>
+      <td class="num">${l.temp ?? "--"}</td><td>${dt(d.last_seen)}</td><td>${dt(d.created)}</td></tr>`;
+  }).join("") || '<tr><td colspan="9" style="text-align:center;color:#7a8197">暂无设备</td></tr>';
+}
+$("q").oninput = draw; load(); setInterval(load, 60000);
+</script>
+</body>
+</html>

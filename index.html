@@ -311,7 +311,7 @@ async function toggle(k){
 // ---------- demo ----------
 function startDemo(){
   stopDemo(); stopRemote(); note("演示模式 Demo (模拟数据)"); setTimeout(updateSide);
-  S = {acIn:0,pvIn:420,soc:78,temp:31.5,acOut:260,usbOut:18,acState:1,usbState:1};
+  S = {acIn:0,pvIn:420,soc:78,temp:31.5,acOut:260,usbOut:18,acState:1,usbState:1}; render();
   demoT = setInterval(() => {
     S.pvIn = Math.max(0, Math.round(380 + Math.sin(Date.now()/4000)*120));
     if (S.acState) S.acOut = Math.round(240 + Math.random()*40); if (S.usbState) S.usbOut = Math.round(15+Math.random()*8);

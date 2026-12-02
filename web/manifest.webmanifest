@@ -1,4 +1,4 @@
-{ "name": "Restar Solar 储能", "short_name": "Restar", "start_url": "/", "display": "standalone",
+{ "name": "Restar Solar 储能", "short_name": "Restar", "start_url": "./", "display": "standalone",
   "background_color": "#eef0fb", "theme_color": "#eef0fb",
   "icons": [ { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
              { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },

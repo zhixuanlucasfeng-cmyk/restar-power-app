@@ -3,3 +3,5 @@ node_modules/
 .playwright-mcp/
 .dev.vars
 dist/
+.wrangler-dev.log
+graphify-out/

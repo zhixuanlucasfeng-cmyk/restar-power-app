@@ -488,7 +488,12 @@ $("bMb").onclick = () => {
   const b = [a,f,r>>8,r&255,n>>8,n&255]; $("iHex").value = b2hex([...b, ...crc16(b)]);
 };
 document.querySelectorAll("[data-sh]").forEach(b => b.onclick = () => { sideHours = +b.dataset.sh; updateSide() });
-applyTitle(); render(); fit(); refreshMe().then(updateSide);
+applyTitle(); render(); fit();
+// static hosting (GitHub Pages) has no backend: hide account and start the demo so the link shows something live
+fetch("api/health").then(r => r.ok ? r.json() : null).catch(() => null).then(h => {
+  if (h?.ok) return refreshMe().then(updateSide);
+  $("bAcct").hidden = true; startDemo();
+});
 
 // self-check: open with #test, results in console
 if (location.hash === "#test") {

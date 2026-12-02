@@ -25,3 +25,6 @@ Any other phone logged into the same account sees the latest snapshot + history 
     curl -X POST https://<your-worker>/api/register -H 'content-type: application/json' \
       -H 'x-setup-key: <ADMIN_SETUP_KEY>' -d '{"username":"admin","password":"<strong password>"}'
 Change `ADMIN_USERNAMES` in wrangler.jsonc to rename/add admins. Set `REGISTRATION` to `closed` to stop sign-ups.
+
+## Public demo link (GitHub Pages, no backend → auto demo)
+    git subtree push --prefix web origin gh-pages   # update https://zhixuanlucasfeng-cmyk.github.io/restar-power-app/

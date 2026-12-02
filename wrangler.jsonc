@@ -1,0 +1,10 @@
+{
+  "name": "yitiji-power",
+  "main": "worker.js",
+  "compatibility_date": "2026-10-01",
+  "assets": { "directory": "web", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  // replace database_id with the id printed by: npx wrangler d1 create yitiji-power
+  "d1_databases": [{ "binding": "DB", "database_name": "yitiji-power", "database_id": "00000000-0000-0000-0000-000000000000" }],
+  "vars": { "ADMIN_USERNAMES": "admin", "REGISTRATION": "open" },
+  "triggers": { "crons": ["17 3 * * *"] }
+}

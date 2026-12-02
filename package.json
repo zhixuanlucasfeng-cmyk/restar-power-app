@@ -1,0 +1,13 @@
+{
+  "name": "yitiji-power",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:local": "wrangler d1 execute yitiji-power --local --file=schema.sql",
+    "dev": "wrangler dev --port 8787",
+    "test": "node test.mjs",
+    "db:remote": "wrangler d1 execute yitiji-power --remote --file=schema.sql",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": { "wrangler": "^4" }
+}

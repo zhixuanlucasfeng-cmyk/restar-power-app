@@ -56,6 +56,9 @@ input,textarea{width:100%;font:13px ui-monospace,Menlo,monospace;padding:8px;bor
 textarea{min-height:260px}
 #log{font:11px ui-monospace,Menlo,monospace;background:#0f1422;color:#cfe3ff;border-radius:8px;padding:8px;height:280px;overflow:auto;white-space:pre-wrap;word-break:break-all}
 #log .chg{background:#a33;color:#fff}
+.dev{display:flex;justify-content:space-between;align-items:center;padding:10px;border:1px solid #eee;border-radius:10px;margin-top:6px;cursor:pointer}
+.dev.sel{border-color:var(--blue);background:#f2f6ff}.dev small{color:var(--mute)}
+.lg{font-size:11px;color:var(--mute);display:flex;gap:12px;justify-content:center}.lg i{display:inline-block;width:10px;height:3px;margin-right:4px;vertical-align:middle}
 .row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1}
 </style>
 </head>
@@ -63,6 +66,8 @@ textarea{min-height:260px}
 <header>
   <h1><span id="title">Power Station</span><span id="dot" class="dot"></span></h1>
   <div>
+    <button class="icon" id="bHist" title="历史 History">📈</button>
+    <button class="icon" id="bAcct" title="账号 Account">👤</button>
     <button class="icon" id="bDebug" title="协议调试 Protocol">⌁</button>
     <button class="icon" id="bSet" title="设置 Settings">⚙</button>
   </div>
@@ -96,6 +101,26 @@ textarea{min-height:260px}
   </div>
   <div class="note" id="note"></div>
 </main>
+
+<dialog id="dAcct"><div class="hd"><b>账号与设备 Account</b><button class="icon" data-close>✕</button></div><div class="bd">
+  <div id="loggedOut">
+    <label>用户名 Username</label><input id="iUser" autocomplete="username">
+    <label>密码 Password (≥8)</label><input id="iPass" type="password" autocomplete="current-password">
+    <div class="row"><button class="btn ghost" id="bReg">注册 Register</button><button class="btn" id="bLogin">登录 Login</button></div>
+  </div>
+  <div id="loggedIn" hidden>
+    <div class="row" style="align-items:center"><div>👤 <b id="uName"></b></div><button class="btn ghost" id="bLogout" style="flex:0 0 110px">退出 Logout</button></div>
+    <label>我的设备 (点击远程查看，长按重命名) My devices</label>
+    <div id="devList"></div>
+  </div>
+  <div class="note" id="acctNote"></div>
+</div></dialog>
+
+<dialog id="dHist"><div class="hd"><b>历史数据 History</b><button class="icon" data-close>✕</button></div><div class="bd">
+  <div class="row"><button class="btn ghost" data-h="24">24小时</button><button class="btn ghost" data-h="168">7天</button><button class="btn ghost" data-h="720">30天</button></div>
+  <div id="chart" style="margin-top:12px"></div>
+  <div class="note" id="histNote"></div>
+</div></dialog>
 
 <dialog id="dSet"><div class="hd"><b>设置 Settings</b><button class="icon" data-close>✕</button></div><div class="bd">
   <label>App 显示名称 Brand / display name</label><input id="iTitle">
@@ -187,7 +212,7 @@ function svcList(){ return [cfg.service, ...(cfg.extraServices||[])].filter(Bool
 
 async function connect(any){
   if (!navigator.bluetooth) { note("此浏览器不支持蓝牙：请用安卓 Chrome / Edge 打开 (iPhone 用 Bluefy)"); return }
-  stopDemo();
+  stopDemo(); stopRemote();
   const opts = (!any && cfg.namePrefix) ? {filters:[{namePrefix:cfg.namePrefix}], optionalServices:svcList()}
                                         : {acceptAllDevices:true, optionalServices:svcList()};
   dev = await navigator.bluetooth.requestDevice(opts);
@@ -201,6 +226,7 @@ async function connect(any){
   rx.addEventListener("characteristicvaluechanged", e => onData(new Uint8Array(e.target.value.buffer), cfg.notify));
   await rx.startNotifications();
   if (cfg.poll) pollT = setInterval(() => send(hex2b(cfg.poll)).catch(()=>{}), cfg.pollMs || 1000);
+  startGateway();
 }
 
 async function sniff(gatt){
@@ -229,6 +255,9 @@ function onData(b, uuid){
 
 async function toggle(k){
   const on = k==="ac" ? !S.acState : !S.usbState;
+  if (remoteT && cloudDev) {
+    try { await API("POST",`/api/devices/${cloudDev.id}/commands`,{cmd: k + (on?"On":"Off")}); note("指令已发送，设备旁的手机连上蓝牙后执行 Sent — runs via the phone near the unit") }
+    catch(e){ note(e.message) } return }
   if (demoT) { S[k+"State"] = on?1:0; if(!on) S[k==="ac"?"acOut":"usbOut"]=0; render(); return }
   const h = cfg.cmd[k + (on?"On":"Off")];
   if (!h) { note("先在 ⚙ cmd 里填开关指令 (用调试页抓到)"); return }
@@ -237,7 +266,7 @@ async function toggle(k){
 
 // ---------- demo ----------
 function startDemo(){
-  stopDemo(); note("演示模式 Demo (模拟数据)");
+  stopDemo(); stopRemote(); note("演示模式 Demo (模拟数据)");
   S = {acIn:0,pvIn:420,soc:78,temp:31.5,acOut:260,usbOut:18,acState:1,usbState:1};
   demoT = setInterval(() => {
     S.pvIn = Math.max(0, Math.round(380 + Math.sin(Date.now()/4000)*120));
@@ -259,12 +288,122 @@ function logFrame(b, uuid){
   prev[uuid] = [...b];
 }
 
+// ---------- cloud ----------
+const API = async (method, path, body) => {
+  const r = await fetch(path, {method, headers: body ? {"content-type":"application/json"} : {}, body: body ? JSON.stringify(body) : undefined});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(d.error || ("HTTP " + r.status)), {status: r.status});
+  return d;
+};
+const toApi = s => ({soc:s.soc, temp:s.temp, ac_in:s.acIn, pv_in:s.pvIn, ac_out:s.acOut, usb_out:s.usbOut, ac_state:s.acState, usb_state:s.usbState});
+const fromApi = a => ({soc:a.soc, temp:a.temp, acIn:a.ac_in, pvIn:a.pv_in, acOut:a.ac_out, usbOut:a.usb_out, acState:a.ac_state, usbState:a.usb_state});
+let me = null, cloudDev = null, remoteT = null, gwT = [];
+const SAMPLE_MS = 60000, FLUSH_MS = 300000, CMD_POLL_MS = 15000;
+let queue = load("queue", []);
+const saveQueue = () => localStorage.setItem("queue", JSON.stringify(queue));
+
+async function refreshMe(){
+  try { me = (await API("GET","/api/me")).user } catch { me = null }
+  $("loggedOut").hidden = !!me; $("loggedIn").hidden = !me;
+  if (me) { $("uName").textContent = me.username; await listDevices().catch(e => $("acctNote").textContent = e.message) }
+}
+async function listDevices(){
+  const {devices} = await API("GET","/api/devices");
+  const box = $("devList"); box.innerHTML = devices.length ? "" : '<div class="note">还没有设备：用蓝牙连接一次就会自动绑定</div>';
+  for (const d of devices) {
+    const el = document.createElement("div"); el.className = "dev" + (cloudDev?.id===d.id ? " sel" : "");
+    const last = d.last_json ? JSON.parse(d.last_json) : null;
+    el.innerHTML = `<div><b></b><br><small>${d.last_seen ? ago(d.last_seen) : "无数据 no data"}</small></div><div>${last?.soc ?? "--"}%</div>`;
+    el.querySelector("b").textContent = d.name;
+    el.onclick = () => { $("dAcct").close(); startRemote(d) };
+    el.oncontextmenu = async e => { e.preventDefault(); const n = prompt("重命名 Rename", d.name); if (n) { await API("PATCH","/api/devices/"+d.id,{name:n}); listDevices() } };
+    box.append(el);
+  }
+}
+function ago(ts){ const m = Math.round((Date.now()-ts)/60000); return m<1 ? "刚刚 just now" : m<60 ? m+" 分钟前" : m<1440 ? Math.round(m/60)+" 小时前" : Math.round(m/1440)+" 天前" }
+
+// remote view: no Bluetooth, read the latest snapshot from the cloud
+function startRemote(d){
+  stopDemo(); stopRemote(); cloudDev = d;
+  const tick = async () => {
+    try {
+      const {device} = await API("GET","/api/devices/"+d.id);
+      if (device.last_json) { S = fromApi(JSON.parse(device.last_json)); render() }
+      const stale = !device.last_seen || Date.now()-device.last_seen > 10*60000;
+      note(`远程 Remote · ${device.name} · ${device.last_seen ? "更新于 "+ago(device.last_seen) : "无数据"}${stale ? " · 离线 offline" : ""}`);
+    } catch(e){ note(e.message) }
+  };
+  tick(); remoteT = setInterval(tick, 30000);
+}
+function stopRemote(){ clearInterval(remoteT); remoteT = null }
+
+// gateway: the phone connected over Bluetooth uploads data and runs queued remote commands
+async function startGateway(){
+  gwT.forEach(clearInterval); gwT = [];
+  if (!me || !dev) return;
+  try { cloudDev = (await API("POST","/api/devices",{ble_id: dev.id, name: title})).device } catch(e){ note("云端绑定失败: "+e.message); return }
+  gwT.push(setInterval(() => { if (dev?.gatt.connected) { queue.push({ts: Date.now(), ...toApi(S)}); queue = queue.slice(-5000); saveQueue() } }, SAMPLE_MS));
+  gwT.push(setInterval(flush, FLUSH_MS));
+  gwT.push(setInterval(runCommands, CMD_POLL_MS));
+  flush();
+}
+async function flush(){
+  if (!me || !cloudDev || !queue.length) return;
+  const batch = queue.slice(0, 500);
+  try { await API("POST",`/api/devices/${cloudDev.id}/telemetry`,{samples: batch}); queue = queue.slice(batch.length); saveQueue() }
+  catch(e){ if (e.status === 400) { queue = queue.slice(batch.length); saveQueue() } } // drop a rejected (too old) batch; keep it on network errors
+}
+async function runCommands(){
+  if (!cloudDev || !dev?.gatt.connected) return;
+  try {
+    const {commands} = await API("GET",`/api/devices/${cloudDev.id}/commands`);
+    for (const c of commands) { const h = cfg.cmd[c.cmd]; if (h) await send(hex2b(h)); await API("POST",`/api/commands/${c.id}/done`) }
+  } catch {}
+}
+
+// history chart (plain SVG)
+async function showHistory(hours){
+  $("dHist").open || $("dHist").showModal();
+  if (!me || !cloudDev) { $("histNote").textContent = "请先登录并选择设备 (👤)"; $("chart").innerHTML = ""; return }
+  $("histNote").textContent = "加载中…";
+  try {
+    const {points} = await API("GET",`/api/devices/${cloudDev.id}/history?hours=${hours}`);
+    $("chart").innerHTML = chartSvg(points, hours);
+    $("histNote").textContent = points.length ? `${cloudDev.name} · ${points.length} 个数据点` : "这段时间没有数据";
+  } catch(e){ $("histNote").textContent = e.message }
+}
+function chartSvg(p, hours){
+  if (!p.length) return "";
+  const W=520,H=220,L=36,R=36,T=10,B=24, t1=Date.now(), t0=t1-hours*3600000;
+  const x = t => L + (t-t0)/(t1-t0)*(W-L-R);
+  const inW = d => (d.ac_in||0)+(d.pv_in||0), outW = d => (d.ac_out||0)+(d.usb_out||0);
+  const maxW = Math.max(100, ...p.map(d => Math.max(inW(d), outW(d))));
+  const yW = v => H-B - v/maxW*(H-T-B), yS = v => H-B - v/100*(H-T-B);
+  const line = (f, y, c) => `<polyline fill="none" stroke="${c}" stroke-width="2" points="${p.filter(d=>f(d)!=null).map(d=>x(d.t).toFixed(1)+","+y(f(d)).toFixed(1)).join(" ")}"/>`;
+  const fmt = t => { const d = new Date(t); return hours>24 ? (d.getMonth()+1)+"/"+d.getDate() : d.getHours()+":"+String(d.getMinutes()).padStart(2,"0") };
+  const ticks = [0,.25,.5,.75,1].map(k => { const t=t0+k*(t1-t0); return `<text x="${x(t)}" y="${H-6}" font-size="10" text-anchor="middle" fill="#7a8197">${fmt(t)}</text>` }).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">
+    <line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="#ddd"/>
+    <text x="4" y="${T+8}" font-size="10" fill="#2f6fe4">${Math.round(maxW)}W</text><text x="${W-30}" y="${T+8}" font-size="10" fill="#1fa463">100%</text>
+    ${line(inW, yW, "#f0a020")}${line(outW, yW, "#2f6fe4")}${line(d=>d.soc, yS, "#1fa463")}${ticks}</svg>
+    <div class="lg"><span><i style="background:#1fa463"></i>电量 SOC</span><span><i style="background:#f0a020"></i>输入 In</span><span><i style="background:#2f6fe4"></i>输出 Out</span></div>`;
+}
+
 // ---------- UI wiring ----------
 function applyTitle(){ $("title").textContent = title; document.title = title }
 $("bConn").onclick = () => connect(false).catch(e => note(e.message));
 $("bDemo").onclick = startDemo;
 $("pAc").onclick = () => toggle("ac"); $("pUsb").onclick = () => toggle("usb");
 $("bSet").onclick = () => { $("iTitle").value = title; $("iCfg").value = JSON.stringify(cfg,null,2); $("dSet").showModal() };
+$("bAcct").onclick = () => { $("acctNote").textContent = ""; $("dAcct").showModal(); refreshMe() };
+$("bHist").onclick = () => showHistory(24);
+document.querySelectorAll("[data-h]").forEach(b => b.onclick = () => showHistory(+b.dataset.h));
+const auth = path => async () => {
+  try { await API("POST", path, {username: $("iUser").value, password: $("iPass").value}); $("iPass").value = ""; await refreshMe(); if (dev?.gatt.connected) startGateway() }
+  catch(e){ $("acctNote").textContent = e.message }
+};
+$("bLogin").onclick = auth("/api/login"); $("bReg").onclick = auth("/api/register");
+$("bLogout").onclick = async () => { await API("POST","/api/logout").catch(()=>{}); me = null; cloudDev = null; stopRemote(); gwT.forEach(clearInterval); refreshMe() };
 $("bDebug").onclick = () => $("dDbg").showModal();
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
 $("bSave").onclick = () => {
@@ -280,7 +419,7 @@ $("bMb").onclick = () => {
   const [a,f,r,n] = $("iMb").value.trim().split(/\s+/).map(Number);
   const b = [a,f,r>>8,r&255,n>>8,n&255]; $("iHex").value = b2hex([...b, ...crc16(b)]);
 };
-applyTitle(); render();
+applyTitle(); render(); refreshMe();
 
 // self-check: open with #test, results in console
 if (location.hash === "#test") {

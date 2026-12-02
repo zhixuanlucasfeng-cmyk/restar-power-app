@@ -21,7 +21,7 @@ iframe{border:0;transform-origin:top left;display:block;background:#eef0fb}
 #hero{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;text-align:center;transition:opacity .5s}
 #hero img{width:260px;border-radius:58px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 #hero h1{font-size:92px;margin:0}#hero p{font-size:46px;margin:0;color:#b9c6ff;line-height:1.5}
-.big{font-size:120px!important;color:#ffd166}
+.big{font-size:120px!important;color:#ffd166!important;font-weight:800}
 </style></head><body>
 <div id="hero"></div><div id="t"></div><div id="s"></div><div id="wrap"></div>
 <script>
@@ -53,7 +53,7 @@ const login = (u, pw) => ev(([u, pw]) => fetch("/api/login", { method: "POST", h
 await ev(() => fetch("/api/logout", { method: "POST" }));
 
 // 1 intro
-await ev(() => hero(`<img src="/icon-512.png"><h1>我们自己的一体机 App</h1><p>自有品牌 · 不显示主板品牌<br>手机 · 平板 · 电脑 · 折叠屏 全适配</p>`));
+await ev(() => hero(`<img src="/logo.webp" style="width:720px;border-radius:28px;background:#fff;padding:18px 26px"><h1>Restar Solar 储能 App</h1><p>自有品牌 · 不显示主板品牌<br>手机 · 平板 · 电脑 · 折叠屏 全适配</p>`));
 await wait(3500);
 // 2 phone live flow
 await ev(() => scene("实时能量流", "光伏 / 市电输入 · 电池电量 · 温度<br>AC / USB 输出功率", "phone", 393, 852, "/"));
@@ -90,7 +90,7 @@ await login("admin", process.env.ADMIN_PW || "password123");
 await ev(() => scene("管理后台", "卖出去的每一台：在线状态 · 电量 · 功率<br>一个页面全部看到", "laptop", 1440, 900, "/admin.html", 900, 1000));
 await wait(4500);
 // 12 outro
-await ev(() => hero(`<h1>原厂报价</h1><p class="big">¥30,000</p><h1>自己做 ✓</h1><p>安卓 Chrome 直接连蓝牙<br>苹果手机用 Bluefy 浏览器<br>下一步：接上我们一体机的蓝牙协议</p>`));
+await ev(() => hero(`<img src="/logo.webp" style="width:520px;border-radius:22px;background:#fff;padding:12px 18px"><h1>原厂报价</h1><p class="big">¥30,000</p><h1>自己做 ✓</h1><p>安卓 Chrome 直接连蓝牙<br>苹果手机用 Bluefy 浏览器<br>下一步：接上我们一体机的蓝牙协议</p>`));
 await wait(5000);
 
 const vid = p.video(); await ctx.close(); await browser.close();

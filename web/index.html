@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#eef0fb">
-<title>Power</title>
+<title>Restar Solar 储能</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -12,12 +12,14 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
-:root{--bg1:#eef0fb;--bg2:#e6dcf5;--card:#fff;--ink:#1d2333;--mute:#7a8197;--blue:#2f6fe4;--green:#1fa463;--line:#c8cde0}
+:root{--bg1:#eef0fb;--bg2:#e6dcf5;--card:#fff;--ink:#1d2333;--mute:#7a8197;--blue:#1a5fc8;--green:#1fa463;--line:#c8cde0}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",Roboto,sans-serif;color:var(--ink);
   background:linear-gradient(180deg,var(--bg1),var(--bg2));min-height:100vh}
 header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px}
-header h1{font-size:17px;margin:0;font-weight:600}
+header h1{font-size:15px;margin:0;font-weight:500;color:var(--mute);display:flex;align-items:center;gap:10px;min-width:0}
+.logo{height:38px;width:auto;border-radius:8px;background:#fff;padding:3px 6px;box-shadow:0 2px 8px rgba(0,69,152,.12);flex:none}
+@media (max-width:420px){ #title{display:none} .logo{height:34px} }
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#bbb;margin-left:6px;vertical-align:middle}
 .dot.on{background:var(--green)}
 .icon{background:none;border:0;font-size:20px;padding:6px;cursor:pointer;color:var(--ink)}
@@ -74,7 +76,7 @@ svg.lines path.flow.on{opacity:1}
 @keyframes dash{to{stroke-dashoffset:-16}}
 .pw{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);width:46px;height:46px;border-radius:50%;
   border:0;background:#e9edf7;color:#9aa3b5;font-size:22px;cursor:pointer}
-.pw.on{background:var(--blue);color:#fff;box-shadow:0 4px 12px rgba(47,111,228,.4)}
+.pw.on{background:var(--blue);color:#fff;box-shadow:0 4px 12px rgba(26,95,200,.4)}
 .bar{display:flex;gap:10px;margin-top:6px}
 .btn{flex:1;border:0;border-radius:12px;padding:13px;font-size:15px;font-weight:600;background:var(--blue);color:#fff;cursor:pointer}
 .btn.ghost{background:#fff;color:var(--ink)}
@@ -95,7 +97,7 @@ textarea{min-height:260px}
 </head>
 <body>
 <header>
-  <h1><span id="title">Power Station</span><span id="dot" class="dot"></span></h1>
+  <h1><img class="logo" src="logo.webp" alt="Restar Solar" width="400" height="112"><span id="title">储能一体机</span><span id="dot" class="dot"></span></h1>
   <div>
     <button class="icon" id="bHist" title="历史 History">📈</button>
     <button class="icon" id="bAcct" title="账号 Account">👤</button>
@@ -134,7 +136,7 @@ textarea{min-height:260px}
   </div>
   <aside class="side">
     <div class="panel">
-      <div class="ph"><b id="sideName">Power Station</b><span id="sideMode" class="tag"></span></div>
+      <div class="ph"><b id="sideName">储能一体机</b><span id="sideMode" class="tag"></span></div>
     </div>
     <div class="panel">
       <div class="ph"><b>历史数据 History</b><span class="seg"><button data-sh="24">24h</button><button data-sh="168">7天</button><button data-sh="720">30天</button></span></div>
@@ -204,7 +206,7 @@ const DEFAULT_CFG = {
 };
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
 let cfg = load("cfg", DEFAULT_CFG);
-let title = localStorage.getItem("title") || "Power Station";
+let title = localStorage.getItem("title") || "储能一体机";
 
 // ---------- helpers ----------
 const $ = id => document.getElementById(id);
@@ -474,7 +476,7 @@ $("bDebug").onclick = () => $("dDbg").showModal();
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
 $("bSave").onclick = () => {
   try { cfg = JSON.parse($("iCfg").value) } catch(e){ alert("JSON 格式错误: " + e.message); return }
-  title = $("iTitle").value.trim() || "Power Station";
+  title = $("iTitle").value.trim() || "储能一体机";
   localStorage.setItem("cfg", JSON.stringify(cfg)); localStorage.setItem("title", title); applyTitle(); $("dSet").close();
 };
 $("bReset").onclick = () => { $("iCfg").value = JSON.stringify(DEFAULT_CFG,null,2) };

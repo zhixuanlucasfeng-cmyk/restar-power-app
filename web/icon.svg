@@ -1,3 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa0ff"/><stop offset="1" stop-color="#1f5fd6"/></linearGradient></defs>
-<rect width="512" height="512" rx="112" fill="#eef0fb"/><rect x="116" y="150" width="280" height="250" rx="52" fill="#5c6475"/><rect x="134" y="168" width="244" height="214" rx="38" fill="url(#g)"/>
-<rect x="206" y="118" width="100" height="36" rx="14" fill="#5c6475"/><path d="M272 196 L208 288 H252 L238 356 L304 262 H260 Z" fill="#fff"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><radialGradient id="s" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffb347"/><stop offset="1" stop-color="#f28c1b"/></radialGradient></defs>
+<rect width="512" height="512" rx="112" fill="#fff"/>
+<circle cx="350" cy="168" r="92" fill="url(#s)"/>
+<g transform="translate(96 86) scale(3.4)"><path fill="#004598" fill-rule="evenodd" d="M12 8L57 8C76 8 86 17.5 86 31.5C86 43 79 50.5 67 53.5L90 92L64 92L45 56L33 56L33 92L12 92ZM33 24L33 41L55 41C62 41 66 37.5 66 32.5C66 27.5 62 24 55 24Z"/></g>
+</svg>

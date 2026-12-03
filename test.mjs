@@ -11,7 +11,8 @@ function client() {
     return { status: r.status, data: await r.json() };
   };
 }
-const u = "t" + Date.now(), pw = "password123";
+const u = "t" + Date.now(), pw = crypto.randomUUID();
+const adminPw = process.env.ADMIN_PW || pw; // set ADMIN_PW if the admin account already exists in this DB
 const a = client(), b = client(), admin = client();
 
 assert.equal((await a("GET", "/api/devices")).status, 401, "needs login");
@@ -22,6 +23,7 @@ assert.equal((await b("POST", "/api/login", { username: u, password: "wrongwrong
 
 const bind = await a("POST", "/api/devices", { ble_id: "BLE-XYZ", name: "客厅一体机" });
 assert.equal(bind.status, 200); const id = bind.data.device.id;
+assert.equal((await a("POST", `/api/devices/${id}/commands`, { cmd: "acOff" })).status, 409, "offline lock: no data yet");
 assert.equal((await a("POST", "/api/devices", { ble_id: "BLE-XYZ" })).data.device.id, id, "bind is idempotent");
 
 const now = Date.now();
@@ -43,15 +45,19 @@ assert.equal((await a("POST", `/api/devices/${id}/commands`, { cmd: "rm -rf" }))
 const c = await a("POST", `/api/devices/${id}/commands`, { cmd: "acOff" });
 const pend = await a("GET", `/api/devices/${id}/commands`);
 assert.deepEqual(pend.data.commands.map(x => x.cmd), ["acOff"]);
-await a("POST", `/api/commands/${c.data.id}/done`);
+assert.equal((await a("GET", `/api/commands/${c.data.id}`)).data.status, "pending");
+assert.equal((await a("POST", `/api/commands/${c.data.id}/done`, { result: "ok" })).status, 400, "result must be applied/failed");
+await a("POST", `/api/commands/${c.data.id}/done`, { result: "failed" });
+assert.equal((await a("GET", `/api/commands/${c.data.id}`)).data.status, "failed", "readback result stored");
+assert.equal((await b("GET", `/api/commands/${c.data.id}`)).status, 404, "isolation: command status");
 assert.equal((await a("GET", `/api/devices/${id}/commands`)).data.commands.length, 0, "done removes from queue");
 
 // admin
 assert.equal((await a("GET", "/api/admin/devices")).status, 403, "non-admin blocked");
 assert.equal((await b("POST", "/api/register", { username: "admin", password: pw })).status, 403, "admin name reserved without setup key");
 let r = await fetch(BASE + "/api/register", { method: "POST", headers: { "content-type": "application/json", "x-setup-key": process.env.ADMIN_SETUP_KEY || "local-dev-key" },
-  body: JSON.stringify({ username: "admin", password: pw }) });
-r = await admin("POST", "/api/login", { username: "admin", password: pw });
+  body: JSON.stringify({ username: "admin", password: adminPw }) });
+r = await admin("POST", "/api/login", { username: "admin", password: adminPw });
 assert.equal(r.status, 200, "admin login");
 const all = await admin("GET", "/api/admin/devices");
 assert.equal(all.status, 200); assert.ok(all.data.devices.some(d => d.id === id && d.owner === u));

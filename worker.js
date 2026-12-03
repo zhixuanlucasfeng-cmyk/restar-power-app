@@ -144,6 +144,8 @@ async function api(req, env, url) {
     const d = await ownDevice(env, user, r[1]);
     if (m === "POST") {
       const b = await body(req); if (!CMDS.includes(b.cmd)) fail(400, "未知指令");
+      // offline lock: no gateway upload in 10 min means nobody would run it
+      if (!d.last_seen || Date.now() - d.last_seen > 600000) fail(409, "设备离线，无法远程控制 Device offline");
       const id = crypto.randomUUID();
       await q(env, "UPDATE commands SET done=-1 WHERE device_id=? AND done IS NULL AND created<?", d.id, Date.now() - 600000).run(); // expire stale
       await q(env, "INSERT INTO commands(id,device_id,cmd,created) VALUES (?,?,?,?)", id, d.id, b.cmd, Date.now()).run();
@@ -152,11 +154,16 @@ async function api(req, env, url) {
     if (m === "GET") return json({ commands: (await q(env,
       "SELECT id,cmd,created FROM commands WHERE device_id=? AND done IS NULL AND created>? ORDER BY created", d.id, Date.now() - 600000).all()).results });
   }
-  if ((r = path.match(/^\/api\/commands\/([\w-]{36})\/done$/)) && m === "POST") {
-    const c = await q(env, "SELECT device_id FROM commands WHERE id=?", r[1]).first(); if (!c) fail(404, "指令不存在");
+  if ((r = path.match(/^\/api\/commands\/([\w-]{36})(\/done)?$/))) {
+    const c = await q(env, "SELECT * FROM commands WHERE id=?", r[1]).first(); if (!c) fail(404, "指令不存在");
     await ownDevice(env, user, c.device_id);
-    await q(env, "UPDATE commands SET done=? WHERE id=?", Date.now(), r[1]).run();
-    return json({ ok: true });
+    if (r[2] && m === "POST") {
+      const b = await body(req); if (!["applied", "failed"].includes(b.result)) fail(400, "result 必须是 applied 或 failed");
+      await q(env, "UPDATE commands SET done=?, result=? WHERE id=? AND done IS NULL", Date.now(), b.result, r[1]).run();
+      return json({ ok: true });
+    }
+    if (!r[2] && m === "GET") return json({ id: c.id, cmd: c.cmd, status: c.result
+      || (c.done === -1 || (c.done == null && Date.now() - c.created > 600000) ? "expired" : "pending") });
   }
 
   // ---- admin (usernames in ADMIN_USERNAMES) ----

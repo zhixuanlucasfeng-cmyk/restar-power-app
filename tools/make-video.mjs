@@ -1,5 +1,5 @@
 // Records a vertical 1080x1920 promo video of the real app in device frames.
-// Needs `npm run dev` running with seeded demo data. Usage: node tools/make-video.mjs <out-dir>
+// Needs `npm run dev` running with seeded demo data. Usage: DEMO_PW=... ADMIN_PW=... node tools/make-video.mjs <out-dir>
 import { chromium } from "/Users/lucasfeng/Developer/airi/node_modules/playwright/index.mjs";
 import { execFileSync } from "node:child_process";
 import { readdirSync, renameSync } from "node:fs";
@@ -59,15 +59,15 @@ await wait(3500);
 await ev(() => scene("实时能量流", "光伏 / 市电输入 · 电池电量 · 温度<br>AC / USB 输出功率", "phone", 393, 852, "/"));
 await wait(600); await ev(() => act("#bDemo")); await wait(4500);
 // 3 toggle
-await ev(() => { document.getElementById("t").textContent = "一键开关输出"; document.getElementById("s").innerHTML = "AC 插座 / USB 随时开关<br>不在家也能远程开关" });
+await ev(() => { document.getElementById("t").textContent = "一键开关输出"; document.getElementById("s").innerHTML = "AC 插座 / USB 一键开关<br>以机器回读的真实状态为准" });
 await wait(1200); await ev(() => act("#pAc")); await wait(1600); await ev(() => act("#pAc")); await wait(1200);
 await ev(() => act("#pUsb")); await wait(1400); await ev(() => act("#pUsb")); await wait(1200);
 // 4 history
 await ev(() => { document.getElementById("t").textContent = "云端历史曲线"; document.getElementById("s").innerHTML = "发电 · 用电 · 电量变化<br>24小时 / 7天 / 30天" });
 await ev(() => act("#bHist")); await wait(4000);
 // 5 account + remote
-await login("demo", "demo12345");
-await ev(() => scene("账号 · 多台设备 · 远程查看", "一个账号管理所有一体机<br>在外面也能看家里的电", "phone", 393, 852, "/"));
+await login("demo", process.env.DEMO_PW);
+await ev(() => scene("账号 · 多台设备 · 远程查看", "一个账号管理所有一体机<br>机器旁手机连着蓝牙时，在外面也能看、能开关", "phone", 393, 852, "/"));
 await wait(1500); await ev(() => act("#bAcct")); await wait(3000);
 await ev(() => act(".dev")); await wait(3000);
 // 6 fold open
@@ -86,7 +86,7 @@ await wait(600); await ev(() => act("#bDemo")); await wait(3800);
 await ev(() => scene("MacBook · 电脑", "浏览器打开就能用，不用装软件", "laptop", 1440, 900, "/", 900, 1000));
 await wait(600); await ev(() => act("#bDemo")); await wait(4000);
 // 11 admin
-await login("admin", process.env.ADMIN_PW || "password123");
+await login("admin", process.env.ADMIN_PW);
 await ev(() => scene("管理后台", "卖出去的每一台：在线状态 · 电量 · 功率<br>一个页面全部看到", "laptop", 1440, 900, "/admin.html", 900, 1000));
 await wait(4500);
 // 12 outro

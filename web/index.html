@@ -300,8 +300,17 @@ function onData(b, uuid){
 async function toggle(k){
   const on = k==="ac" ? !S.acState : !S.usbState;
   if (remoteT && cloudDev) {
-    try { await API("POST",`/api/devices/${cloudDev.id}/commands`,{cmd: k + (on?"On":"Off")}); note("指令已发送，设备旁的手机连上蓝牙后执行 Sent — runs via the phone near the unit") }
-    catch(e){ note(e.message) } return }
+    let id;
+    try { ({id} = await API("POST",`/api/devices/${cloudDev.id}/commands`,{cmd: k + (on?"On":"Off")})) }
+    catch(e){ note(e.message); return }
+    note("等待机器旁的手机执行… Waiting for the phone next to the unit");
+    const label = {applied:"✓ 机器已确认 Confirmed by the unit", failed:"✗ 机器状态未改变 Unit did not change", expired:"✗ 超时未执行 Expired"};
+    for (let i = 0; i < 130; i++) { // ~11 min, commands expire after 10
+      await new Promise(r => setTimeout(r, 5000));
+      const c = await API("GET",`/api/commands/${id}`).catch(() => null);
+      if (c && c.status !== "pending") { note(label[c.status]); return }
+    }
+    return }
   if (demoT) { S[k+"State"] = on?1:0; if(!on) S[k==="ac"?"acOut":"usbOut"]=0; render(); return }
   const h = cfg.cmd[k + (on?"On":"Off")];
   if (!h) { note("先在 ⚙ cmd 里填开关指令 (用调试页抓到)"); return }
@@ -401,7 +410,12 @@ async function runCommands(){
   if (!cloudDev || !dev?.gatt.connected) return;
   try {
     const {commands} = await API("GET",`/api/devices/${cloudDev.id}/commands`);
-    for (const c of commands) { const h = cfg.cmd[c.cmd]; if (h) await send(hex2b(h)); await API("POST",`/api/commands/${c.id}/done`) }
+    for (const c of commands) {
+      const h = cfg.cmd[c.cmd], key = c.cmd.replace(/On|Off/, "") + "State", want = c.cmd.endsWith("On") ? 1 : 0;
+      if (h) { await send(hex2b(h)); await new Promise(r => setTimeout(r, 3000)) } // let fresh frames arrive
+      // report applied only if the unit's own reading now matches
+      await API("POST",`/api/commands/${c.id}/done`, {result: h && +!!S[key] === want ? "applied" : "failed"});
+    }
   } catch {}
 }
 

@@ -22,5 +22,7 @@ CREATE TABLE IF NOT EXISTS telemetry (
 -- remote control queue: the phone that is near the unit (gateway) picks these up and sends them over Bluetooth
 CREATE TABLE IF NOT EXISTS commands (
   id TEXT PRIMARY KEY, device_id TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
-  cmd TEXT NOT NULL, created INTEGER NOT NULL, done INTEGER);
+  cmd TEXT NOT NULL, created INTEGER NOT NULL, done INTEGER,
+  result TEXT); -- 'applied' only when the gateway re-read the unit and the state matched, else 'failed'
+-- existing databases: ALTER TABLE commands ADD COLUMN result TEXT;
 CREATE INDEX IF NOT EXISTS command_pending ON commands(device_id, done);

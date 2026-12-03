@@ -182,27 +182,28 @@ textarea{min-height:260px}
 
 <script>
 // ---------- config ----------
-// ponytail: offsets/UUIDs are placeholders until the real frame is sniffed from the unit; edit them in ⚙, no code change needed.
+// Registers from the controller's Modbus RTU protocol (FYK300-1000W, 2026-05-18): read 0x100..0x12B, 0x80 = AC/DC switch.
+// Field off = 3 + 2*(register-0x100). BLE UUIDs are still unverified: confirm with the 🔍 sniffer, edit in ⚙.
 const DEFAULT_CFG = {
+  modbus: true,                       // reassemble split BLE packets into one Modbus frame and check its CRC
   namePrefix: "",                     // BLE advertised name prefix to filter, e.g. "eCandle" (only used for filtering, never displayed)
   service: "0000fff0-0000-1000-8000-00805f9b34fb",
   notify:  "0000fff1-0000-1000-8000-00805f9b34fb",
   write:   "0000fff2-0000-1000-8000-00805f9b34fb",
   extraServices: ["0000ffe0-0000-1000-8000-00805f9b34fb","0000ff00-0000-1000-8000-00805f9b34fb","6e400001-b5a3-f393-e0a9-e50e24dcca9e","0000ae30-0000-1000-8000-00805f9b34fb"],
-  poll: "", pollMs: 1000,             // hex request sent every pollMs (e.g. Modbus read); empty = device pushes by itself
-  header: "",                         // only accept frames starting with this hex, e.g. "01 03"
-  minLen: 0,
+  poll: "01 03 01 00 00 2c 45 eb", pollMs: 2000, // read 44 registers from 0x100
+  header: "01 03 58",                 // only accept that reply (88 data bytes)
+  minLen: 93,
   fields: {                           // off = byte offset in frame, len 1/2/4, le = little-endian, scale multiplies raw
-    acIn:   {off:3,  len:2, scale:1},
-    pvIn:   {off:5,  len:2, scale:1},
-    soc:    {off:7,  len:2, scale:1},
-    temp:   {off:9,  len:2, scale:0.1, signed:true},
-    acOut:  {off:11, len:2, scale:1},
-    usbOut: {off:13, len:2, scale:1},
-    acState:{off:15, len:1, bit:0},
-    usbState:{off:15,len:1, bit:1}
+    acIn:   {off:17, len:2, scale:1},            // 0x107 AC charging power W
+    pvIn:   {off:15, len:2, scale:1},            // 0x106 PV charging power W
+    soc:    {off:55, len:2, scale:0.1},          // 0x11A SOC 0.1 %
+    temp:   {off:73, len:2, scale:0.1, signed:true}, // 0x123 cell 1 temperature 0.1 ℃
+    acOut:  {off:11, len:2, scale:1},            // 0x104 AC output power W
+    acState:{off:80, len:1, bit:2},              // 0x126 low byte bit2: AC output on
+    usbState:{off:80,len:1, bit:6}               // 0x126 low byte bit6: DC (USB) output on; no USB watts register
   },
-  cmd: { acOn:"", acOff:"", usbOn:"", usbOff:"" }
+  cmd: { acOn:"01 06 00 80 01 aa 09 cd", acOff:"01 06 00 80 aa 01 37 42", usbOn:"01 06 00 80 02 aa 09 3d", usbOff:"01 06 00 80 aa 02 77 43" }
 };
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
 let cfg = load("cfg", DEFAULT_CFG);
@@ -222,6 +223,17 @@ function readField(b, f){
         : (f.signed?dv.getInt32(f.off,le):dv.getUint32(f.off,le));
   if (f.bit != null) return (v >> f.bit) & 1;
   return Math.round(v * (f.scale ?? 1) * 10) / 10;
+}
+// BLE delivers ~20-byte chunks: buffer until one whole Modbus reply (0x03: 5+len, error: 5, write echo: 8), drop it on bad CRC
+let mbBuf = [];
+function modbusFrame(chunk){
+  mbBuf.push(...chunk); if (mbBuf[0] !== 1) { mbBuf = []; return null }
+  if (mbBuf.length < 3) return null;
+  const need = mbBuf[1] & 0x80 ? 5 : mbBuf[1] === 3 ? 5 + mbBuf[2] : 8;
+  if (mbBuf.length < need) return null;
+  const f = new Uint8Array(mbBuf.slice(0, need)); mbBuf = mbBuf.slice(need);
+  const [lo, hi] = crc16(f.slice(0, -2));
+  return lo === f[need-2] && hi === f[need-1] ? f : null;
 }
 function parseFrame(b, c){
   if (c.minLen && b.length < c.minLen) return null;
@@ -294,6 +306,7 @@ async function send(b){ if (!tx) throw new Error("未连接 not connected");
 
 function onData(b, uuid){
   if ($("dDbg").open) logFrame(b, uuid);
+  if (cfg.modbus && !(b = modbusFrame(b))) return;
   const o = parseFrame(b, cfg); if (o && Object.keys(o).length) { Object.assign(S, o); render() }
 }
 
@@ -511,10 +524,16 @@ fetch("api/health").then(r => r.ok ? r.json() : null).catch(() => null).then(h =
 
 // self-check: open with #test, results in console
 if (location.hash === "#test") {
-  const f = new Uint8Array([1,3,12, 0,100, 1,44, 0,78, 1,59, 0,200, 0,15, 3]);
+  // reply to the poll: registers 0x100..0x12B, values set per the protocol doc
+  const regs = new Array(44).fill(0); const put = (r, v) => regs[r - 0x100] = v & 0xFFFF;
+  put(0x104, 200); put(0x106, 300); put(0x107, 100); put(0x11A, 781); put(0x123, -55); put(0x126, 0b01000100);
+  const body = [1, 3, 88, ...regs.flatMap(v => [v >> 8, v & 255])], full = [...body, ...crc16(body)];
+  let f = null; for (let i = 0; i < full.length; i += 20) f = modbusFrame(full.slice(i, i + 20)) || f;
   const o = parseFrame(f, DEFAULT_CFG);
-  console.assert(o.acIn===100 && o.pvIn===300 && o.soc===78 && o.temp===31.5 && o.acOut===200 && o.usbOut===15 && o.acState===1 && o.usbState===1, "parse", o);
-  console.assert(b2hex(crc16([1,3,0,0,0,16]))==="44 06", "crc");
+  console.assert(o.acIn===100 && o.pvIn===300 && o.soc===78.1 && o.temp===-5.5 && o.acOut===200 && o.acState===1 && o.usbState===1, "parse", o);
+  console.assert(b2hex(crc16([1,3,0,0,0,0x12]))==="c5 c7", "crc matches protocol doc");
+  full[10] ^= 1; let bad = null; for (let i = 0; i < full.length; i += 20) bad = modbusFrame(full.slice(i, i + 20)) || bad;
+  console.assert(bad === null, "bad CRC dropped");
   console.assert(parseFrame(f, {...DEFAULT_CFG, header:"aa"})===null, "header");
   console.log("SELFTEST", JSON.stringify(o));
 }

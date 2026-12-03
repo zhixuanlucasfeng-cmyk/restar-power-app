@@ -10,11 +10,11 @@ main{max-width:1100px;margin:0 auto;padding:20px}
 h1{font-size:20px}
 .stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
 .stat{background:#fff;border-radius:12px;padding:12px 16px;min-width:130px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
-.stat b{display:block;font-size:24px}.stat span{font-size:12px;color:#7a8197}
+.stat b{display:block;font-size:24px}.stat span{font-size:12px;color:#596075}
 input{padding:8px;border:1px solid #ddd;border-radius:8px;width:260px;margin-bottom:10px}
 table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;font-size:13px}
 th,td{padding:9px 10px;text-align:left;border-bottom:1px solid #f0f0f0;white-space:nowrap}
-th{background:#fafbff;color:#7a8197;font-weight:500}
+th{background:#fafbff;color:#596075;font-weight:500}
 td.num{text-align:right;font-variant-numeric:tabular-nums}
 .on{color:#1fa463}.off{color:#b0b5c3}
 #err{color:#d63b1f}
@@ -51,7 +51,7 @@ function draw(){
     return `<tr><td class="${online?"on":"off"}">● ${online?"在线":"离线"}</td><td>${esc(d.name)}</td><td>${esc(d.owner)}</td>
       <td class="num">${l.soc ?? "--"}%</td><td class="num">${(l.ac_in||0)+(l.pv_in||0)}</td><td class="num">${(l.ac_out||0)+(l.usb_out||0)}</td>
       <td class="num">${l.temp ?? "--"}</td><td>${dt(d.last_seen)}</td><td>${dt(d.created)}</td></tr>`;
-  }).join("") || '<tr><td colspan="9" style="text-align:center;color:#7a8197">暂无设备</td></tr>';
+  }).join("") || '<tr><td colspan="9" style="text-align:center;color:#596075">暂无设备</td></tr>';
 }
 $("q").oninput = draw; load(); setInterval(load, 60000);
 </script>

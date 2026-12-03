@@ -183,13 +183,15 @@ textarea{min-height:260px}
 <script>
 // ---------- config ----------
 // Registers from the controller's Modbus RTU protocol (FYK300-1000W, 2026-05-18): read 0x100..0x12B, 0x80 = AC/DC switch.
-// Field off = 3 + 2*(register-0x100). BLE UUIDs are still unverified: confirm with the 🔍 sniffer, edit in ⚙.
+// Field off = 3 + 2*(register-0x100). The unit ships without a radio; UUIDs below are the module we fit. Other modules: find UUIDs with the 🔍 sniffer, edit in ⚙.
 const DEFAULT_CFG = {
   modbus: true,                       // reassemble split BLE packets into one Modbus frame and check its CRC
   namePrefix: "",                     // BLE advertised name prefix to filter, e.g. "eCandle" (only used for filtering, never displayed)
-  service: "0000fff0-0000-1000-8000-00805f9b34fb",
-  notify:  "0000fff1-0000-1000-8000-00805f9b34fb",
-  write:   "0000fff2-0000-1000-8000-00805f9b34fb",
+  // our own BLE transparent module (HM-10 / CC2541 family) on the board's 13-pin connector, 3.3 V TTL 9600 8N1:
+  // one characteristic ffe1 both notifies and takes writes
+  service: "0000ffe0-0000-1000-8000-00805f9b34fb",
+  notify:  "0000ffe1-0000-1000-8000-00805f9b34fb",
+  write:   "0000ffe1-0000-1000-8000-00805f9b34fb",
   extraServices: ["0000ffe0-0000-1000-8000-00805f9b34fb","0000ff00-0000-1000-8000-00805f9b34fb","6e400001-b5a3-f393-e0a9-e50e24dcca9e","0000ae30-0000-1000-8000-00805f9b34fb"],
   poll: "01 03 01 00 00 2c 45 eb", pollMs: 2000, // read 44 registers from 0x100
   header: "01 03 58",                 // only accept that reply (88 data bytes)

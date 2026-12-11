@@ -182,11 +182,11 @@ textarea{min-height:260px}
 
 <script>
 // ---------- config ----------
-// Registers from the controller's Modbus RTU protocol (FYK300-1000W, 2026-05-18): read 0x100..0x12B, 0x80 = AC/DC switch.
+// Registers from the controller's Modbus RTU protocol: read 0x100..0x12B, 0x80 = AC/DC switch.
 // Field off = 3 + 2*(register-0x100). The unit ships without a radio; UUIDs below are the module we fit. Other modules: find UUIDs with the 🔍 sniffer, edit in ⚙.
 const DEFAULT_CFG = {
   modbus: true,                       // reassemble split BLE packets into one Modbus frame and check its CRC
-  namePrefix: "",                     // BLE advertised name prefix to filter, e.g. "eCandle" (only used for filtering, never displayed)
+  namePrefix: "",                     // BLE advertised name prefix to filter, e.g. "Restar" (only used for filtering, never displayed)
   // our own BLE transparent module (HM-10 / CC2541 family) on the board's 13-pin connector, 3.3 V TTL 9600 8N1:
   // one characteristic ffe1 both notifies and takes writes
   service: "0000ffe0-0000-1000-8000-00805f9b34fb",

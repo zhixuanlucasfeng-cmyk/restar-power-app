@@ -52,13 +52,35 @@ assert.equal((await a("GET", `/api/commands/${c.data.id}`)).data.status, "failed
 assert.equal((await b("GET", `/api/commands/${c.data.id}`)).status, 404, "isolation: command status");
 assert.equal((await a("GET", `/api/devices/${id}/commands`)).data.commands.length, 0, "done removes from queue");
 
+// telemetry: one row per device per minute, and uploads are throttled
+const base = Math.floor((now - 3 * 3600000) / 60000) * 60000;
+assert.equal((await a("POST", `/api/devices/${id}/telemetry`, { samples: [0, 1000, 2000].map(d => ({ ts: base + d, soc: 50 + d / 1000 })) })).data.stored, 1, "same-minute samples collapse to one row");
+let throttled = false; for (let i = 0; i < 15 && !throttled; i++) throttled = (await a("POST", `/api/devices/${id}/telemetry`, { samples: [{ ts: base - 60000 * (i + 1), soc: 1 }] })).status === 429;
+assert.ok(throttled, "telemetry uploads are rate limited per device");
+
+// remote commands: rate limited per unit, only the latest wish per output stays pending, a command runs once
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+await sleep(5100);
+const c1 = await a("POST", `/api/devices/${id}/commands`, { cmd: "usbOn" }); assert.equal(c1.status, 200);
+assert.equal((await a("POST", `/api/devices/${id}/commands`, { cmd: "acOn" })).status, 429, "second command within 5 s refused");
+await sleep(5100);
+const c2 = await a("POST", `/api/devices/${id}/commands`, { cmd: "usbOff" }); assert.equal(c2.status, 200);
+assert.equal((await a("GET", `/api/commands/${c1.data.id}`)).data.status, "superseded", "older pending command for the same output is replaced");
+assert.deepEqual((await a("GET", `/api/devices/${id}/commands`)).data.commands.map(x => x.cmd), ["usbOff"], "only the latest wish is pending");
+const claims = await Promise.all([a("POST", `/api/commands/${c2.data.id}/claim`), a("POST", `/api/commands/${c2.data.id}/claim`)]);
+assert.deepEqual(claims.map(x => x.status).sort(), [200, 409], "overlapping claims: exactly one wins");
+assert.equal((await a("GET", `/api/devices/${id}/commands`)).data.commands.length, 0, "claimed command is not handed out again");
+assert.equal((await b("POST", `/api/commands/${c2.data.id}/claim`)).status, 404, "isolation: claim");
+
 // admin
+assert.equal((await a("GET", "/api/me")).data.user.admin, false, "normal user is not admin");
 assert.equal((await a("GET", "/api/admin/devices")).status, 403, "non-admin blocked");
 assert.equal((await b("POST", "/api/register", { username: "admin", password: pw })).status, 403, "admin name reserved without setup key");
 let r = await fetch(BASE + "/api/register", { method: "POST", headers: { "content-type": "application/json", "x-setup-key": process.env.ADMIN_SETUP_KEY || "local-dev-key" },
   body: JSON.stringify({ username: "admin", password: adminPw }) });
 r = await admin("POST", "/api/login", { username: "admin", password: adminPw });
 assert.equal(r.status, 200, "admin login");
+assert.equal((await admin("GET", "/api/me")).data.user.admin, true, "setup-key account carries the stored admin flag");
 const all = await admin("GET", "/api/admin/devices");
 assert.equal(all.status, 200); assert.ok(all.data.devices.some(d => d.id === id && d.owner === u));
 assert.ok((await admin("GET", "/api/admin/stats")).data.devices >= 1);
